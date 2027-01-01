@@ -569,8 +569,14 @@ function tryVidrock(idStr, isTv, se, ep) {
       } catch (e) {}
     }
 
-    var astraLang = astraEnt ? normalizeLang(astraEnt.language || "English") : "English";
-    var lyraLang = lyraEnt ? normalizeLang(lyraEnt.language || "English") : "English";
+    // Diagnostic build: never assume a missing provider language is English.
+    // Preserve the raw API value so Nuvio results can reveal what VidRock supplied.
+    var astraRawLang = astraEnt && astraEnt.language != null && String(astraEnt.language).trim()
+      ? String(astraEnt.language).trim().slice(0, 48) : "MISSING";
+    var lyraRawLang = lyraEnt && lyraEnt.language != null && String(lyraEnt.language).trim()
+      ? String(lyraEnt.language).trim().slice(0, 48) : "MISSING";
+    var astraLang = astraEnt ? normalizeLang(astraRawLang, true) : "NO SOURCE";
+    var lyraLang = lyraEnt ? normalizeLang(lyraRawLang, true) : "NO SOURCE";
 
     function verifyLyraOnly() {
       if (!lyraUrl) return Promise.resolve([]);
@@ -585,6 +591,7 @@ function tryVidrock(idStr, isTv, se, ep) {
           isMp4: false,
           height: parseHeight("", lyraUrl),
           lang: lyraLang,
+          rawLang: lyraRawLang,
           speedTag: "HLS • " + res.ms + "ms",
           headers: { "User-Agent": UA }
         }];
@@ -612,6 +619,7 @@ function tryVidrock(idStr, isTv, se, ep) {
             isMp4: false,
             height: v.height,
             lang: astraLang,
+            rawLang: astraRawLang,
             speedTag: "HLS • " + res.ms + "ms (api " + apiMs + "ms)",
             headers: { "User-Agent": UA } // verified bare 206 (no Referer/Origin needed)
           });
@@ -624,6 +632,7 @@ function tryVidrock(idStr, isTv, se, ep) {
           isMp4: false,
           height: parseHeight("", astraUrl),
           lang: astraLang,
+            rawLang: astraRawLang,
           speedTag: "HLS • " + res.ms + "ms (api " + apiMs + "ms)",
           headers: { "User-Agent": UA }
         });
@@ -637,6 +646,7 @@ function tryVidrock(idStr, isTv, se, ep) {
           isMp4: false,
           height: parseHeight("", lyraUrl),
           lang: lyraLang,
+          rawLang: lyraRawLang,
           speedTag: "HLS • Backup",
           headers: { "User-Agent": UA }
         };
@@ -868,7 +878,8 @@ function formatStreams(list) {
     var prefix = rank + ". " + bolt;
     return {
       name: prefix + "MovieBox Fast • " + qLabel,
-      title: prefix + qLabel + " • " + s.speedTag + " • " + s.lang + " • " + s.source,
+      title: prefix + qLabel + " • " + s.speedTag + " • " + s.lang + " • " + s.source +
+        (s.rawLang ? " • raw language: " + s.rawLang : ""),
       url: s.url,
       quality: qLabel,
       size: s.speedTag,
