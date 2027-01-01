@@ -1,0 +1,20 @@
+{
+  "id": "moviebox-fast",
+  "name": "MovieBox Fast",
+  "version": "1.4.2",
+  "scrapers": [
+    {
+      "id": "moviebox-fast",
+      "name": "MovieBox Fast",
+      "description": "Ultra-fast 2-hop resolution-first plugin (VidRock Astra + Lyra HLS, non-English audio keyword filter, dead fallbacks removed, ES5 universal)",
+      "version": "1.4.2",
+      "author": "Boss17536",
+      "supportedTypes": ["movie", "tv"],
+      "filename": "providers/moviebox-fast.js",
+      "enabled": true,
+      "formats": ["mp4", "m3u8"],
+      "logo": "https://www.google.com/s2/favicons?domain=vidora.ac&sz=128",
+      "contentLanguage": ["en"]
+    }
+  ]
+}
