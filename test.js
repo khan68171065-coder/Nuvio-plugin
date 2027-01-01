@@ -201,8 +201,7 @@ function mockJson(obj, status = 200) {
       throw new Error(`Expected only English stream, got: ${JSON.stringify(out4)}`);
     }
 
-    // Direct formatStreams assertions: pure Hindi/Tamil/French/German dropped;
-    // English, Unknown, Japanese, Dual Hindi+English kept; higher resolution ranked first
+    // Direct assertions: English, Hindi, original and unknown retained; other dub languages removed.
     const direct = p4.formatStreams([
       { source: "VidRock Astra", url: "https://cdn.example.com/hi.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "Hindi", speedTag: "HLS • 10ms", headers: {} },
       { source: "VidRock Astra", url: "https://cdn.example.com/ta.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "Tamil", speedTag: "HLS • 10ms", headers: {} },
@@ -210,20 +209,21 @@ function mockJson(obj, status = 200) {
       { source: "VidRock Astra", url: "https://cdn.example.com/de.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "German", speedTag: "HLS • 10ms", headers: {} },
       { source: "VidRock Astra", url: "https://cdn.example.com/en720.m3u8", fmt: "HLS", isMp4: false, height: 720, lang: "English", filename: "The.Shining.Space.720p.m3u8", speedTag: "HLS • 10ms", headers: {} },
       { source: "VidRock Astra", url: "https://cdn.example.com/unk1080.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "Unknown", speedTag: "HLS • 10ms", headers: {} },
+      { source: "VidRock Astra", url: "https://cdn.example.com/orig.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "Korean Original Audio", speedTag: "HLS • 10ms", headers: {} },
       { source: "VidRock Astra", url: "https://cdn.example.com/dual2160.m3u8", fmt: "HLS", isMp4: false, height: 2160, lang: "English", filename: "Movie.Hindi.English.2160p.m3u8", speedTag: "HLS • 10ms", headers: {} }
     ]);
     assertMobileSortTop(direct, "Mode4-Direct");
-    if (direct.length !== 3 || direct[0].url !== "https://cdn.example.com/dual2160.m3u8" || direct[1].url !== "https://cdn.example.com/unk1080.m3u8" || direct[2].url !== "https://cdn.example.com/en720.m3u8") {
+    if (direct.length !== 4 || direct[0].url !== "https://cdn.example.com/dual2160.m3u8" || direct[1].url !== "https://cdn.example.com/unk1080.m3u8" || direct[2].url !== "https://cdn.example.com/orig.m3u8" || direct[3].url !== "https://cdn.example.com/en720.m3u8") {
       throw new Error(`Direct keyword/resolution guard failed: ${JSON.stringify(direct)}`);
     }
     const allBanned = p4.formatStreams([
-      { source: "VidRock Astra", url: "https://cdn.example.com/hi3.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "Hindi Dubbed", speedTag: "HLS • 10ms", headers: {} },
+      { source: "VidRock Astra", url: "https://cdn.example.com/ta3.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "Tamil Dubbed", speedTag: "HLS • 10ms", headers: {} },
       { source: "VidRock Astra", url: "https://cdn.example.com/es3.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "Spanish", speedTag: "HLS • 10ms", headers: {} }
     ]);
     if (allBanned.length !== 0) {
       throw new Error(`Expected empty on all-banned, got ${allBanned.length}`);
     }
-    console.log(`  PASS Mode 4 (keyword guard + resolution-first): HTTP calls=${spy4.calls.length}, Hindi/Tamil/French/German/Spanish dropped, 2160p > 1080p Unknown > 720p English`);
+    console.log(`  PASS Mode 4 (keyword guard + resolution-first): HTTP calls=${spy4.calls.length}, English/Hindi + original/unknown retained; other dubbed languages dropped`);
   }
 
   console.log(`\nSummary: failures=${failures}, vidrock_ts_verified=${checkedTs}`);
