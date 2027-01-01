@@ -1,4 +1,4 @@
-// MovieBox Fast v1.4.0 — Ultra-fast unified single-section Nuvio plugin (English-first, 2-hop waterfall)
+// MovieBox Fast v1.5.1 — Ultra-fast unified single-section Nuvio plugin (English-first, 2-hop waterfall)
 // Universal ES5 + Promise chains: compatible with NuvioMobile QuickJS, NuvioTV timerless QuickJS,
 // NuvioTVSmart (LG webOS 5+/6+, Samsung Tizen 5.5 Node 4.4.3 / 6+), and NuvioDesktop.
 //   Step 1: VidRock API (Astra + Lyra only; Nova skipped) -> parse ALL variants from Astra's <1KB master.m3u8
@@ -90,14 +90,17 @@ function classifyEnglishGuardStream(s) {
       }
     }
   }
-  if (hasEnglish) return "english_or_hindi";
+  // Hindi is intentionally allowed; other explicitly tagged dubbed languages are not.
+  // Check disallowed tags before English so mixed labels cannot bypass the guard.
+  var hasHindi = /\b(hindi|hin)\b/.test(padded);
+  if (hasBanned && !hasHindi) return "banned";
   for (var op = 0; op < ORIGINAL_AUDIO_PHRASES.length; op++) {
     if (padded.indexOf(ORIGINAL_AUDIO_PHRASES[op]) !== -1) return "original";
   }
   for (var ep = 0; ep < ENGLISH_AUDIO_PHRASES.length; ep++) {
     if (padded.indexOf(ENGLISH_AUDIO_PHRASES[ep]) !== -1) return "english";
   }
-  if (hasBanned) return "banned";
+  if (hasEnglish || hasHindi) return "english_or_hindi";
   for (var bp = 0; bp < BANNED_AUDIO_PHRASES.length; bp++) {
     if (padded.indexOf(BANNED_AUDIO_PHRASES[bp]) !== -1) return "banned";
   }
@@ -224,6 +227,27 @@ function resolveUrl(base, rel) {
   var slash = noHash.lastIndexOf("/");
   var dir = slash >= origin.length ? noHash.slice(0, slash + 1) : origin + "/";
   return dir + r;
+}
+
+function parseMasterAudioTracks(master) {
+  var lines = String(master || "").split(/\r?\n/);
+  var tracks = [];
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].trim();
+    if (line.indexOf("#EXT-X-MEDIA:") !== 0 || !/TYPE=AUDIO/i.test(line)) continue;
+    function attr(name) {
+      var re = new RegExp("(?:^|,)\\s*" + name + "=\\\"([^\\\"]*)\\\"", "i");
+      var m = line.substring(line.indexOf(":") + 1).match(re);
+      if (m) return m[1];
+      re = new RegExp("(?:^|,)\\s*" + name + "=([^,]*)", "i");
+      m = line.substring(line.indexOf(":") + 1).match(re);
+      return m ? String(m[1]).trim() : "";
+    }
+    var lang = attr("LANGUAGE") || attr("ASSOC-LANGUAGE") || "Unknown";
+    var name = attr("NAME") || lang;
+    tracks.push({ language: lang, name: name, groupId: attr("GROUP-ID"), uri: attr("URI") });
+  }
+  return tracks;
 }
 
 function parseMasterVariants(master, baseUrl) {
@@ -606,9 +630,28 @@ function tryVidrock(idStr, isTv, se, ep) {
       if (trimmed.indexOf("#EXTM3U") !== 0 || containsPlaceholderMarker(res.text)) {
         return verifyLyraOnly();
       }
+      var audioTracks = parseMasterAudioTracks(res.text);
       var variants = parseMasterVariants(res.text, astraUrl);
       var out = [];
-      if (variants.length) {
+      if (audioTracks.length) {
+        // Keep the HLS master intact: child variant URLs can discard alternate audio renditions.
+        var audioNames = [];
+        for (var ai = 0; ai < audioTracks.length; ai++) {
+          audioNames.push(audioTracks[ai].name + " (" + audioTracks[ai].language + ")");
+        }
+        out.push({
+          source: "VidRock Astra",
+          url: astraUrl,
+          fmt: "HLS",
+          isMp4: false,
+          height: variants.length ? variants[0].height : parseHeight("", astraUrl),
+          lang: astraLang,
+          rawLang: astraRawLang,
+          audioTracks: audioNames.join(", "),
+          speedTag: "HLS • " + res.ms + "ms • alternate audio: " + audioTracks.length,
+          headers: { "User-Agent": UA }
+        });
+      } else if (variants.length) {
         // Emit every distinct quality tier from Astra's <1KB master (0 extra HTTP calls!)
         for (var vi = 0; vi < variants.length; vi++) {
           var v = variants[vi];
@@ -879,7 +922,8 @@ function formatStreams(list) {
     return {
       name: prefix + "MovieBox Fast • " + qLabel,
       title: prefix + qLabel + " • " + s.speedTag + " • " + s.lang + " • " + s.source +
-        (s.rawLang ? " • raw language: " + s.rawLang : ""),
+        (s.rawLang ? " • raw language: " + s.rawLang : "") +
+        (s.audioTracks ? " • audio tracks: " + s.audioTracks : ""),
       url: s.url,
       quality: qLabel,
       size: s.speedTag,
