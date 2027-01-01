@@ -34,7 +34,7 @@ var MAX_RESULTS = 8;
 var ENABLE_VIDORA = false;
 var ENABLE_MOVYSX = false;
 
-// Non-English keyword audio guard (drops explicitly tagged non-English dubs; keeps English, Original, Unknown, Dual-Audio, Japanese)
+// Audio guard: keep English/Hindi dubs and original/unknown audio; drop other dubbed-language variants.
 var ENGLISH_AUDIO_ONLY = true;
 
 var BANNED_AUDIO_TOKENS = {
@@ -49,16 +49,15 @@ var BANNED_AUDIO_TOKENS = {
   russian: 1, rus: 1, turkish: 1, tur: 1, arabic: 1, ara: 1,
   polish: 1, pol: 1, dutch: 1, dut: 1, nld: 1,
   indonesian: 1, ind: 1, vietnamese: 1, vie: 1, thai: 1, tha: 1,
-  korean: 1, kor: 1, chinese: 1, chi: 1, zho: 1, mandarin: 1, cantonese: 1
 };
 var BANNED_AUDIO_PHRASES = [
-  " hindi dub ", " hindi dubbed ",
   " tamil dub ", " tamil dubbed ",
   " telugu dub ", " telugu dubbed ",
   " french dub ", " german dub ", " spanish dub "
 ];
-var ENGLISH_AUDIO_TOKENS = { en: 1, eng: 1, english: 1 };
-var ENGLISH_AUDIO_PHRASES = [" eng dub ", " english dub ", " english audio "];
+var ENGLISH_AUDIO_TOKENS = { en: 1, eng: 1, english: 1, hindi: 1, hin: 1 };
+var ENGLISH_AUDIO_PHRASES = [" eng dub ", " english dub ", " english audio ", " hindi dub ", " hindi dubbed ", " hindi audio "];
+var ORIGINAL_AUDIO_PHRASES = [" original ", " original audio ", " original language ", " original track ", " multi audio original "];
 
 function classifyEnglishGuardStream(s) {
   var fields = [
@@ -91,7 +90,10 @@ function classifyEnglishGuardStream(s) {
       }
     }
   }
-  if (hasEnglish) return "english";
+  if (hasEnglish) return "english_or_hindi";
+  for (var op = 0; op < ORIGINAL_AUDIO_PHRASES.length; op++) {
+    if (padded.indexOf(ORIGINAL_AUDIO_PHRASES[op]) !== -1) return "original";
+  }
   for (var ep = 0; ep < ENGLISH_AUDIO_PHRASES.length; ep++) {
     if (padded.indexOf(ENGLISH_AUDIO_PHRASES[ep]) !== -1) return "english";
   }
@@ -102,7 +104,7 @@ function classifyEnglishGuardStream(s) {
   return "unknown";
 }
 
-// Pure ES5 O(n) fail-safe non-English keyword filter (keeps English, Original, Unknown, Dual-Audio, Japanese)
+// Pure ES5 O(n) filter: keeps English/Hindi, original and unknown audio; removes other tagged languages.
 function applyEnglishAudioGuard(list) {
   if (!ENGLISH_AUDIO_ONLY || !list || !list.length) return list || [];
   try {
